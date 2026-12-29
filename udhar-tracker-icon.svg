@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Udhar Tracker U logo</title>
+  <desc id="desc">A bold rounded orange letter U with a subtle rupee-inspired cutout.</desc>
+  <defs>
+    <linearGradient id="orange" x1="86" y1="70" x2="420" y2="450" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF9A24"/>
+      <stop offset="1" stop-color="#F05A00"/>
+    </linearGradient>
+    <filter id="shadow" x="35" y="35" width="442" height="455" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#A83B00" flood-opacity=".16"/>
+    </filter>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="#FFF7EF"/>
+  <g filter="url(#shadow)">
+    <path d="M132 112v171c0 83 47 130 124 130s124-47 124-130V112h-78v169c0 38-15 57-46 57s-46-19-46-57V112h-78Z" fill="url(#orange)"/>
+    <path d="M286 177h71M286 213h57" fill="none" stroke="#FFF7EF" stroke-width="13" stroke-linecap="round" opacity=".95"/>
+  </g>
+</svg>
