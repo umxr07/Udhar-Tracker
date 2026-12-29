@@ -364,7 +364,18 @@
       min-width: 0
     }
 
-    /* Pay Now (UPI) */
+    /* Tappable name (opens UPI ID dialog) */
+    .shop button.name {
+      background: none;
+      border: 0;
+      border-radius: 4px;
+      padding: 4px 0;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: left
+    }
+
+    /* UPI button */
     .acts {
       flex-wrap: wrap
     }
@@ -454,13 +465,15 @@
       $("dExtra").hidden = !extra;
       const field = $("dInput");
       field.hidden = !input;
-      if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: 40, placeholder: input.placeholder || "" });
+      if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: input.maxLength || 40, placeholder: input.placeholder || "" });
       $("dBtns").replaceChildren(
         button(actions.length ? "Cancel" : "Close", "", () => $("dlg").close()),
         ...actions.map(([label, run]) => button(label, "primary", () => {
           if (run(field.value) !== false) $("dlg").close();
         }))
       );
+      // Keep the keyboard closed until the field itself is tapped
+      if (input && input.noFocus) $("dBtns").firstElementChild.autofocus = true;
       $("dlg").showModal();
     }
     function change(shop, value) { shop.amount = Math.round(value * 100) / 100; changed = shop; save(); }
@@ -499,14 +512,34 @@
         ["Set total", v => valid(v) ? change(shop, Number(v)) : false]
       ], { type: "number", value: "" });
     }
-    // UPI "Pay Now": only opens the payment app. It never changes or saves any data.
-    const UPI = { pa: "umxr07@axl", pn: "Umer", cu: "INR", tn: "Udhar" };
-    function upiLink(amount) {
+    // UPI: only opens the payment app. It never marks anything as paid.
+    function upiLink(shop) {
       const enc = v => encodeURIComponent(v).replace(/%40/g, "@"); // keep @ readable in the UPI ID
-      return `upi://pay?pa=${enc(UPI.pa)}&pn=${enc(UPI.pn)}&am=${enc(amount.toFixed(2))}&cu=${enc(UPI.cu)}&tn=${enc(UPI.tn)}`;
+      return `upi://pay?pa=${enc(shop.upi)}&pn=${enc(shop.name)}&am=${enc(shop.amount.toFixed(2))}&cu=INR&tn=Udhar`;
     }
     function payNow(shop) {
-      if (shop.amount > 0) window.location.href = upiLink(shop.amount);
+      if (!(shop.amount > 0)) return;
+      if (shop.upi) window.location.href = upiLink(shop);
+      else editUpi(shop);
+    }
+    function editUpi(shop) {
+      const store = v => {
+        const id = v.trim();
+        if (id && !/^[\w.-]+@[a-z][a-z0-9.-]*$/i.test(id)) {
+          $("dText").textContent = "Enter a valid UPI ID, like name@bank";
+          return false;
+        }
+        if (id) shop.upi = id; else delete shop.upi;
+        save();
+      };
+      const actions = [["Save", store]];
+      if (shop.amount > 0) actions.push(["Save & pay", v => {
+        if (!v.trim()) { $("dText").textContent = "Enter a UPI ID to pay"; return false; }
+        if (store(v) === false) return false;
+        payNow(shop);
+      }]);
+      ask("UPI ID for " + shop.name, actions,
+        { type: "text", value: shop.upi || "", placeholder: "name@bank", maxLength: 100 });
     }
     function render() {
       $("total").textContent = money(shops.reduce((t, s) => t + s.amount, 0));
@@ -522,7 +555,7 @@
         }
         card.style.setProperty("--accent", shop.color);
         top.append(
-          el("span", "name", shop.name),
+          button(shop.name, "name", () => editUpi(shop), `UPI ID for ${shop.name}`),
           icon("edit", "Rename shop", () => ask("Rename shop", [["Save", v => {
             if (!v.trim()) return false;
             shop.name = v.trim(); save();
@@ -543,8 +576,8 @@
           [["Reset", () => change(shop, 0)]]));
         const paid = button("✓ Paid", "primary", () => ask(`Mark ${money(shop.amount)} at ${shop.name} as paid?`,
           [["Yes, paid", note => pay(shop, shop.amount, note)]],
-          { type: "text", value: "", placeholder: "Add a note (optional)" }));
-        const payUpi = button("Pay Now", "upi", () => payNow(shop), `Pay ${money(shop.amount)} by UPI`);
+          { type: "text", value: "", placeholder: "Add a note (optional)", noFocus: true }));
+        const payUpi = button("UPI", "upi", () => payNow(shop), `Pay ${money(shop.amount)} by UPI`);
         reset.disabled = paid.disabled = !shop.amount;
         payUpi.disabled = !(shop.amount > 0);
         acts.append(button("Custom", "", () => custom(shop)), reset, paid, payUpi);
