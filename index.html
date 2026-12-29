@@ -468,7 +468,7 @@
       const field = $("dInput");
       field.hidden = !input;
       $("dUpi").hidden = true;
-      if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: input.maxLength || 40, placeholder: input.placeholder || "" });
+      if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: input.maxLength || 40, placeholder: input.placeholder || "", inputMode: input.inputMode || "" });
       $("dBtns").replaceChildren(
         button(actions.length ? "Cancel" : "Close", "", () => $("dlg").close()),
         ...actions.map(([label, run]) => button(label, "primary", () => {
@@ -513,7 +513,7 @@
         ["Add", v => Number(v) > 0 ? change(shop, shop.amount + Number(v)) : false],
         ["Part paid", v => Number(v) > 0 && Number(v) <= shop.amount ? pay(shop, Number(v)) : false],
         ["Set total", v => valid(v) ? change(shop, Number(v)) : false]
-      ], { type: "number", value: "" });
+      ], { type: "number", value: "", placeholder: "Set amount", inputMode: "decimal", noFocus: true });
     }
     // UPI: only opens the payment app. It never marks anything as paid.
     function upiLink(shop) {
