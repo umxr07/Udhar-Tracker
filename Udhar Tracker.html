@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Udhar Tracker</title>
+  <meta name="claude:search"
+    content="A colourful dark udhar (credit tab) tracker. Add shops, tap square buttons to add or subtract rupees, mark tabs as paid and check payment history.">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121217;
+      --card: #1b1b22;
+      --tile: #0f0f13;
+      --line: #2a2a33;
+      --text: #ecebe6;
+      --muted: #9a99a3;
+      --orange: #e8921a;
+      --green: #2fa383;
+      --accent: #e8921a;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px)
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      font-family: "DM Sans", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh
+    }
+
+    main {
+      width: min(440px, 92%);
+      margin: auto;
+      padding: 26px 0 36px
+    }
+
+    h1 {
+      font-size: 20px
+    }
+
+    .total,
+    .shop {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px
+    }
+
+    .total {
+      margin: 16px 0
+    }
+
+    .total>span,
+    .tile span {
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .total>b {
+      display: block;
+      font-size: 34px;
+      color: var(--orange)
+    }
+
+    .tiles {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px
+    }
+
+    .tile {
+      flex: 1;
+      min-width: 0;
+      background: var(--tile);
+      border-radius: 10px;
+      padding: 8px 10px
+    }
+
+    .tile b {
+      display: block;
+      font-size: 17px
+    }
+
+    input,
+    button {
+      font: inherit;
+      color: var(--text);
+      background: var(--tile);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 9px 14px
+    }
+
+    button {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: transform .15s, filter .2s, border-color .2s
+    }
+
+    button:disabled {
+      opacity: .35;
+      cursor: default
+    }
+
+    button:not(:disabled):hover {
+      transform: translateY(-2px);
+      filter: brightness(1.2);
+      border-color: var(--accent)
+    }
+
+    button:not(:disabled):active {
+      transform: scale(.9)
+    }
+
+    .primary,
+    .primary:hover {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #17120a;
+      font-weight: 700
+    }
+
+    .row {
+      display: flex;
+      gap: 8px
+    }
+
+    .row input {
+      flex: 1;
+      min-width: 0
+    }
+
+    .shop {
+      margin-top: 12px
+    }
+
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 4px
+    }
+
+    .name {
+      min-width: 0;
+      font-weight: 700;
+      color: var(--accent);
+      overflow-wrap: anywhere
+    }
+
+    .icon {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      flex: none;
+      border: 0;
+      background: none;
+      color: var(--muted)
+    }
+
+    .del {
+      margin-left: auto
+    }
+
+    svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round
+    }
+
+    .amt {
+      font-size: 26px;
+      font-weight: 700;
+      margin-right: 4px
+    }
+
+    .quick {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0
+    }
+
+    .group {
+      display: flex;
+      gap: 5px
+    }
+
+    .group:last-child {
+      margin-left: auto
+    }
+
+    .quick button {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      font-size: 12px
+    }
+
+    .minus {
+      color: var(--muted)
+    }
+
+    .plus {
+      color: var(--orange)
+    }
+
+    .acts {
+      display: flex;
+      gap: 8px
+    }
+
+    .acts button {
+      flex: 1;
+      padding: 8px
+    }
+
+    .empty,
+    #msg {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      margin-top: 12px
+    }
+
+    .local {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted)
+    }
+
+    .local::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      vertical-align: middle
+    }
+
+    dialog {
+      margin: auto;
+      width: min(360px, 92%);
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px
+    }
+
+    dialog::backdrop {
+      background: #000b
+    }
+
+    #dText {
+      margin-bottom: 12px;
+      font-weight: 700;
+      overflow-wrap: anywhere
+    }
+
+    #dInput {
+      width: 100%;
+      margin-bottom: 12px
+    }
+
+    #dBtns {
+      justify-content: flex-end;
+      flex-wrap: wrap
+    }
+
+    #dExtra {
+      max-height: 50vh;
+      overflow: auto;
+      margin-bottom: 12px
+    }
+
+    .sum {
+      background: #1a282a;
+      border: 1px solid #24483f;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      color: var(--green);
+      margin-bottom: 6px
+    }
+
+    .sum b {
+      display: block;
+      font-size: 22px;
+      color: var(--text)
+    }
+
+    .pay {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 2px
+    }
+
+    .pay small {
+      display: block;
+      color: var(--muted)
+    }
+
+    .pop {
+      animation: pop .35s
+    }
+
+    dialog[open] {
+      animation: rise .25s
+    }
+
+    @keyframes pop {
+      40% {
+        transform: scale(1.18)
+      }
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(16px)
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      * {
+        animation: none !important;
+        transition: none !important
+      }
+    }
+
+    .tile .icon {
+      width: 24px;
+      height: 24px
+    }
+
+    .note {
+      color: var(--text);
+      overflow-wrap: anywhere
+    }
+
+    .pay>div {
+      min-width: 0
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Udhar Tracker</h1>
+    <div class="total">
+      <div class="line"><span>Total udhar</span><span id="allHist"></span></div><b id="total">₹0</b>
+      <div class="tiles">
+        <div class="tile"><span>Shops with udhar</span><b id="open">0</b></div>
+        <div class="tile">
+          <div class="line"><span>Paid so far</span><span id="clearPaid" class="del"></span></div><b id="paidAll">₹0</b>
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <input id="newShop" maxlength="30" placeholder="Shop name" aria-label="Shop name">
+      <button id="add" class="primary">Add shop</button>
+    </div>
+    <p id="msg" role="status"></p>
+    <div id="list"></div>
+    <p class="local">Saved on your device</p>
+  </main>
+  <dialog id="dlg">
+    <p id="dText"></p>
+    <div id="dExtra"></div>
+    <input id="dInput">
+    <div class="row" id="dBtns"></div>
+  </dialog>
+  <script>
+    const $ = id => document.getElementById(id);
+    const KEY = "udhar-shops";
+    let shops = [], quick = [1, 5, 10, 50], paidSince = 0;
+    try { paidSince = Number(localStorage.getItem("udhar-paid-since")) || 0; } catch (e) { }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) shops = s; } catch (e) { }
+
+    const COLORS = ["#f472b6", "#38bdf8", "#34d399", "#fbbf24", "#fb7185", "#a78bfa", "#fb923c", "#2dd4bf"];
+    let changed = null;
+    const money = n => "₹" + n.toLocaleString("en-IN");
+    const ICONS = {
+      edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
+      history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
+      trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
+    };
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text) e.textContent = text;
+      return e;
+    }
+    function button(text, cls, onClick, label) {
+      const b = el("button", cls, text);
+      b.onclick = onClick;
+      if (label) { b.title = label; b.setAttribute("aria-label", label); }
+      return b;
+    }
+    function icon(name, label, onClick, cls = "") {
+      const b = button("", "icon " + cls, onClick, label);
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+      return b;
+    }
+    function save() {
+      try { localStorage.setItem(KEY, JSON.stringify(shops)); }
+      catch (e) { $("msg").textContent = "Couldn’t save on this device."; }
+      render();
+    }
+    function ask(text, actions, input, extra) {
+      $("dText").textContent = text;
+      if (!extra) $("dlg").style.removeProperty("--accent");
+      $("dExtra").replaceChildren(...(extra || []));
+      $("dExtra").hidden = !extra;
+      const field = $("dInput");
+      field.hidden = !input;
+      if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: 40, placeholder: input.placeholder || "" });
+      $("dBtns").replaceChildren(
+        button(actions.length ? "Cancel" : "Close", "", () => $("dlg").close()),
+        ...actions.map(([label, run]) => button(label, "primary", () => {
+          if (run(field.value) !== false) $("dlg").close();
+        }))
+      );
+      $("dlg").showModal();
+    }
+    function change(shop, value) { shop.amount = Math.round(value * 100) / 100; changed = shop; save(); }
+    function pay(shop, paid, note = "") {
+      (shop.history = shop.history || []).unshift({ paid, at: Date.now(), note: note.trim() });
+      change(shop, shop.amount - paid);
+    }
+    const sumPaid = list => Math.round(list.reduce((t, h) => t + h.paid, 0) * 100) / 100;
+    const allPayments = () => shops.flatMap(s => (s.history || []).map(h => ({ ...h, shop: s.name, color: s.color }))).sort((a, b) => b.at - a.at);
+    function showHistory(shop) {
+      if (shop) $("dlg").style.setProperty("--accent", shop.color);
+      else $("dlg").style.removeProperty("--accent");
+      const list = shop ? shop.history || [] : allPayments();
+      const sum = el("div", "sum", "Total paid");
+      sum.append(el("b", "", money(sumPaid(list))));
+      const rows = list.map(h => {
+        const d = new Date(h.at), row = el("div", "pay"), info = el("div");
+        if (h.shop) {
+          const name = el("div", "name", h.shop);
+          name.style.color = h.color;
+          info.append(name);
+        }
+        info.append(el("div", "", d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })),
+          el("small", "", d.toLocaleTimeString("en-IN", { timeStyle: "short" })));
+        if (h.note) info.append(el("small", "note", h.note));
+        row.append(info, el("b", "", money(h.paid)));
+        return row;
+      });
+      ask(shop ? shop.name + " history" : "All history", [], null, rows.length ? [sum, ...rows] : [el("p", "empty", "No payments yet.")]);
+    }
+    function custom(shop) {
+      const valid = v => v !== "" && Number(v) >= 0;
+      ask("Custom amount for " + shop.name, [
+        ["Add", v => Number(v) > 0 ? change(shop, shop.amount + Number(v)) : false],
+        ["Part paid", v => Number(v) > 0 && Number(v) <= shop.amount ? pay(shop, Number(v)) : false],
+        ["Set total", v => valid(v) ? change(shop, Number(v)) : false]
+      ], { type: "number", value: "" });
+    }
+    function render() {
+      $("total").textContent = money(shops.reduce((t, s) => t + s.amount, 0));
+      $("open").textContent = shops.filter(s => s.amount > 0).length;
+      $("paidAll").textContent = money(sumPaid(allPayments().filter(h => h.at > paidSince)));
+      $("list").replaceChildren(...shops.map(shop => {
+        const card = el("div", "shop"), top = el("div", "line"), price = el("div", "line"),
+          keys = el("div", "quick"), acts = el("div", "acts");
+        if (!shop.color) {
+          const used = shops.map(s => s.color);
+          shop.color = COLORS.find(c => !used.includes(c)) || COLORS[shops.indexOf(shop) % COLORS.length];
+          try { localStorage.setItem(KEY, JSON.stringify(shops)); } catch (e) { }
+        }
+        card.style.setProperty("--accent", shop.color);
+        top.append(
+          el("span", "name", shop.name),
+          icon("edit", "Rename shop", () => ask("Rename shop", [["Save", v => {
+            if (!v.trim()) return false;
+            shop.name = v.trim(); save();
+          }]], { type: "text", value: shop.name })),
+          icon("trash", "Delete shop", () => ask(`Delete ${shop.name}? Its udhar of ${money(shop.amount)} and history will be removed.`,
+            [["Delete", () => { shops = shops.filter(s => s !== shop); save(); }]]), "del")
+        );
+        price.append(el("span", shop === changed ? "amt pop" : "amt", money(shop.amount)), icon("history", "Payment history", () => showHistory(shop)));
+        const less = el("div", "group"), more = el("div", "group");
+        quick.forEach(n => more.append(button("+" + n, "plus", () => change(shop, shop.amount + n), `Add ₹${n}`)));
+        [1, 5].forEach(n => {
+          const b = button("-" + n, "minus", () => change(shop, Math.max(0, shop.amount - n)), `Subtract ₹${n}`);
+          b.disabled = !shop.amount;
+          less.append(b);
+        });
+        keys.append(less, more);
+        const reset = button("Reset", "", () => ask(`Reset ${shop.name} to ₹0? This is not saved as a payment.`,
+          [["Reset", () => change(shop, 0)]]));
+        const paid = button("✓ Paid", "primary", () => ask(`Mark ${money(shop.amount)} at ${shop.name} as paid?`,
+          [["Yes, paid", note => pay(shop, shop.amount, note)]],
+          { type: "text", value: "", placeholder: "Add a note (optional)" }));
+        reset.disabled = paid.disabled = !shop.amount;
+        acts.append(button("Custom", "", () => custom(shop)), reset, paid);
+        card.append(top, price, keys, acts);
+        return card;
+      }));
+      changed = null;
+      if (!shops.length) $("list").append(el("p", "empty", "No shops yet. Add your first one above."));
+    }
+    function addShop() {
+      const name = $("newShop").value.trim();
+      if (!name) { $("msg").textContent = "Enter a shop name first."; return; }
+      $("msg").textContent = "";
+      shops.push({ name, amount: 0 });
+      $("newShop").value = "";
+      save();
+    }
+    $("add").onclick = addShop;
+    $("allHist").append(icon("history", "All payment history", () => showHistory()));
+    $("clearPaid").append(icon("trash", "Reset paid so far", () => {
+      $("dlg").style.removeProperty("--accent");
+      ask("Reset “Paid so far” to ₹0? Your payment history will be kept.", [["Reset", () => {
+        paidSince = Date.now();
+        try { localStorage.setItem("udhar-paid-since", paidSince); } catch (e) { }
+        render();
+      }]]);
+    }));
+    $("newShop").onkeydown = e => { if (e.key === "Enter") addShop(); };
+    render();
+  </script>
+</body>
+
+</html>
