@@ -363,6 +363,22 @@
     .pay>div {
       min-width: 0
     }
+
+    /* Pay Now (UPI) */
+    .acts {
+      flex-wrap: wrap
+    }
+
+    .acts button {
+      white-space: nowrap
+    }
+
+    .acts .upi {
+      background: var(--green);
+      border-color: var(--green);
+      color: #06140f;
+      font-weight: 700
+    }
   </style>
   
 </head>
@@ -483,6 +499,15 @@
         ["Set total", v => valid(v) ? change(shop, Number(v)) : false]
       ], { type: "number", value: "" });
     }
+    // UPI "Pay Now": only opens the payment app. It never changes or saves any data.
+    const UPI = { pa: "umxr07@axl", pn: "Umer", cu: "INR", tn: "Udhar" };
+    function upiLink(amount) {
+      const enc = v => encodeURIComponent(v).replace(/%40/g, "@"); // keep @ readable in the UPI ID
+      return `upi://pay?pa=${enc(UPI.pa)}&pn=${enc(UPI.pn)}&am=${enc(amount.toFixed(2))}&cu=${enc(UPI.cu)}&tn=${enc(UPI.tn)}`;
+    }
+    function payNow(shop) {
+      if (shop.amount > 0) window.location.href = upiLink(shop.amount);
+    }
     function render() {
       $("total").textContent = money(shops.reduce((t, s) => t + s.amount, 0));
       $("open").textContent = shops.filter(s => s.amount > 0).length;
@@ -519,8 +544,10 @@
         const paid = button("✓ Paid", "primary", () => ask(`Mark ${money(shop.amount)} at ${shop.name} as paid?`,
           [["Yes, paid", note => pay(shop, shop.amount, note)]],
           { type: "text", value: "", placeholder: "Add a note (optional)" }));
+        const payUpi = button("Pay Now", "upi", () => payNow(shop), `Pay ${money(shop.amount)} by UPI`);
         reset.disabled = paid.disabled = !shop.amount;
-        acts.append(button("Custom", "", () => custom(shop)), reset, paid);
+        payUpi.disabled = !(shop.amount > 0);
+        acts.append(button("Custom", "", () => custom(shop)), reset, paid, payUpi);
         card.append(top, price, keys, acts);
         return card;
       }));
