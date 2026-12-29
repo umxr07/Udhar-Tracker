@@ -277,7 +277,8 @@
       overflow-wrap: anywhere
     }
 
-    #dInput {
+    #dInput,
+    #dUpi {
       width: 100%;
       margin-bottom: 12px
     }
@@ -418,6 +419,7 @@
     <p id="dText"></p>
     <div id="dExtra"></div>
     <input id="dInput">
+    <input id="dUpi" maxlength="100" placeholder="UPI ID (name@bank)" aria-label="UPI ID" autocapitalize="off" hidden>
     <div class="row" id="dBtns"></div>
   </dialog>
   <script>
@@ -465,6 +467,7 @@
       $("dExtra").hidden = !extra;
       const field = $("dInput");
       field.hidden = !input;
+      $("dUpi").hidden = true;
       if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: input.maxLength || 40, placeholder: input.placeholder || "" });
       $("dBtns").replaceChildren(
         button(actions.length ? "Cancel" : "Close", "", () => $("dlg").close()),
@@ -519,13 +522,28 @@
     }
     function payNow(shop) {
       if (!(shop.amount > 0)) return;
-      if (shop.upi) window.location.href = upiLink(shop);
-      else editUpi(shop);
+      if (!shop.upi) editUpi(shop);
+      // Delayed so that an open dialog can close before this pop-up appears
+      else if (!navigator.onLine) setTimeout(() => ask("No internet. Connect to the internet and try again.", []));
+      else window.location.href = upiLink(shop);
+    }
+    const validUpi = id => /^[\w.-]+@[a-z][a-z0-9.-]*$/i.test(id);
+    function editShop(shop) {
+      ask("Edit shop", [["Save", v => {
+        const name = v.trim(), id = $("dUpi").value.trim();
+        if (!name) return false;
+        if (id && !validUpi(id)) { $("dText").textContent = "Enter a valid UPI ID, like name@bank"; return false; }
+        shop.name = name;
+        if (id) shop.upi = id; else delete shop.upi;
+        save();
+      }]], { type: "text", value: shop.name });
+      $("dUpi").value = shop.upi || "";
+      $("dUpi").hidden = false;
     }
     function editUpi(shop) {
       const store = v => {
         const id = v.trim();
-        if (id && !/^[\w.-]+@[a-z][a-z0-9.-]*$/i.test(id)) {
+        if (id && !validUpi(id)) {
           $("dText").textContent = "Enter a valid UPI ID, like name@bank";
           return false;
         }
@@ -556,10 +574,7 @@
         card.style.setProperty("--accent", shop.color);
         top.append(
           button(shop.name, "name", () => editUpi(shop), `UPI ID for ${shop.name}`),
-          icon("edit", "Rename shop", () => ask("Rename shop", [["Save", v => {
-            if (!v.trim()) return false;
-            shop.name = v.trim(); save();
-          }]], { type: "text", value: shop.name })),
+          icon("edit", "Edit name and UPI ID", () => editShop(shop)),
           icon("trash", "Delete shop", () => ask(`Delete ${shop.name}? Its udhar of ${money(shop.amount)} and history will be removed.`,
             [["Delete", () => { shops = shops.filter(s => s !== shop); save(); }]]), "del")
         );
@@ -607,6 +622,10 @@
     }));
     $("newShop").onkeydown = e => { if (e.key === "Enter") addShop(); };
     render();
+
+    // Offline support (needs https or localhost, with sw.js next to this page)
+    if ("serviceWorker" in navigator && location.protocol !== "file:")
+      navigator.serviceWorker.register("./sw.js?page=" + encodeURIComponent(location.pathname)).catch(() => { });
   </script>
 </body>
 
