@@ -9,7 +9,6 @@
     content="A colourful dark udhar (credit tab) tracker. Add shops, tap square buttons to add or subtract rupees, mark tabs as paid and check payment history.">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="./udhar-tracker-icon.svg">
-
   <style>
     :root {
       color-scheme: dark;
@@ -225,21 +224,12 @@
 
     .acts {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap
+      gap: 8px
     }
 
     .acts button {
       flex: 1;
-      padding: 8px;
-      white-space: nowrap
-    }
-
-    .acts .upi {
-      background: var(--green);
-      border-color: var(--green);
-      color: #06140f;
-      font-weight: 700
+      padding: 8px
     }
 
     .empty,
@@ -354,7 +344,7 @@
       }
     }
 
-    @media (prefers-reduced-motion: reduce) {
+    @media (prefers-reduced-motion:reduce) {
       * {
         animation: none !important;
         transition: none !important
@@ -375,6 +365,7 @@
       min-width: 0
     }
 
+    /* Tappable name (opens UPI ID dialog) */
     .shop button.name {
       background: none;
       border: 0;
@@ -384,52 +375,46 @@
       font-weight: 700;
       text-align: left
     }
+
+    /* UPI button */
+    .acts {
+      flex-wrap: wrap
+    }
+
+    .acts button {
+      white-space: nowrap
+    }
+
+    .acts .upi {
+      background: var(--green);
+      border-color: var(--green);
+      color: #06140f;
+      font-weight: 700
+    }
   </style>
+  
 </head>
 
 <body>
   <main>
     <h1>Udhar Tracker</h1>
-
     <div class="total">
-
-      <!-- Dustbin icon at top-right of main card -->
-      <div class="line">
-        <span>Total udhar</span>
-        <span id="clearPaid" class="del"></span>
-      </div>
-
-      <b id="total">₹0</b>
-
+      <div class="line"><span>Total udhar</span><span id="allHist"></span></div><b id="total">₹0</b>
       <div class="tiles">
+        <div class="tile"><span>Shops with udhar</span><b id="open">0</b></div>
         <div class="tile">
-          <span>Shops with udhar</span>
-          <b id="open">0</b>
-        </div>
-
-        <div class="tile">
-          <div class="line">
-            <span>Paid so far</span>
-
-            <!-- History icon beside Paid so far -->
-            <span id="allHist"></span>
-          </div>
-
-          <b id="paidAll">₹0</b>
+          <div class="line"><span>Paid so far</span><span id="clearPaid" class="del"></span></div><b id="paidAll">₹0</b>
         </div>
       </div>
     </div>
-
     <div class="row">
       <input id="newShop" maxlength="30" placeholder="Shop name" aria-label="Shop name">
       <button id="add" class="primary">Add shop</button>
     </div>
-
     <p id="msg" role="status"></p>
     <div id="list"></div>
     <p class="local">Saved on your device</p>
   </main>
-
   <dialog id="dlg">
     <p id="dText"></p>
     <div id="dExtra"></div>
@@ -437,31 +422,16 @@
     <input id="dUpi" maxlength="100" placeholder="UPI ID (name@bank)" aria-label="UPI ID" autocapitalize="off" hidden>
     <div class="row" id="dBtns"></div>
   </dialog>
-
   <script>
     const $ = id => document.getElementById(id);
     const KEY = "udhar-shops";
-
     let shops = [], quick = [1, 5, 10, 50], paidSince = 0;
+    try { paidSince = Number(localStorage.getItem("udhar-paid-since")) || 0; } catch (e) { }
+    try { const s = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(s)) shops = s; } catch (e) { }
 
-    try {
-      paidSince = Number(localStorage.getItem("udhar-paid-since")) || 0;
-    } catch (e) { }
-
-    try {
-      const s = JSON.parse(localStorage.getItem(KEY));
-      if (Array.isArray(s)) shops = s;
-    } catch (e) { }
-
-    const COLORS = [
-      "#f472b6", "#38bdf8", "#34d399", "#fbbf24",
-      "#fb7185", "#a78bfa", "#fb923c", "#2dd4bf"
-    ];
-
+    const COLORS = ["#f472b6", "#38bdf8", "#34d399", "#fbbf24", "#fb7185", "#a78bfa", "#fb923c", "#2dd4bf"];
     let changed = null;
-
     const money = n => "₹" + n.toLocaleString("en-IN");
-
     const ICONS = {
       edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
       history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
@@ -470,548 +440,192 @@
 
     function el(tag, cls, text) {
       const e = document.createElement(tag);
-
       if (cls) e.className = cls;
       if (text) e.textContent = text;
-
       return e;
     }
-
     function button(text, cls, onClick, label) {
       const b = el("button", cls, text);
-
       b.onclick = onClick;
-
-      if (label) {
-        b.title = label;
-        b.setAttribute("aria-label", label);
-      }
-
+      if (label) { b.title = label; b.setAttribute("aria-label", label); }
       return b;
     }
-
     function icon(name, label, onClick, cls = "") {
       const b = button("", "icon " + cls, onClick, label);
-
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
-
       return b;
     }
-
     function save() {
-      try {
-        localStorage.setItem(KEY, JSON.stringify(shops));
-      } catch (e) {
-        $("msg").textContent = "Couldn’t save on this device.";
-      }
-
+      try { localStorage.setItem(KEY, JSON.stringify(shops)); }
+      catch (e) { $("msg").textContent = "Couldn’t save on this device."; }
       render();
     }
-
     function ask(text, actions, input, extra) {
       $("dText").textContent = text;
-
       if (!extra) $("dlg").style.removeProperty("--accent");
-
       $("dExtra").replaceChildren(...(extra || []));
       $("dExtra").hidden = !extra;
-
       const field = $("dInput");
       field.hidden = !input;
       $("dUpi").hidden = true;
-
-      if (input) {
-        Object.assign(field, {
-          type: input.type,
-          value: input.value,
-          min: 0,
-          maxLength: input.maxLength || 40,
-          placeholder: input.placeholder || "",
-          inputMode: input.inputMode || ""
-        });
-      }
-
+      if (input) Object.assign(field, { type: input.type, value: input.value, min: 0, maxLength: input.maxLength || 40, placeholder: input.placeholder || "", inputMode: input.inputMode || "" });
       $("dBtns").replaceChildren(
         button(actions.length ? "Cancel" : "Close", "", () => $("dlg").close()),
-
-        ...actions.map(([label, run]) =>
-          button(label, "primary", () => {
-            if (run(field.value) !== false) $("dlg").close();
-          })
-        )
+        ...actions.map(([label, run]) => button(label, "primary", () => {
+          if (run(field.value) !== false) $("dlg").close();
+        }))
       );
-
-      if (input && input.noFocus) {
-        $("dBtns").firstElementChild.autofocus = true;
-      }
-
+      // Keep the keyboard closed until the field itself is tapped
+      if (input && input.noFocus) $("dBtns").firstElementChild.autofocus = true;
       $("dlg").showModal();
     }
-
-    function change(shop, value) {
-      shop.amount = Math.round(value * 100) / 100;
-      changed = shop;
-      save();
-    }
-
+    function change(shop, value) { shop.amount = Math.round(value * 100) / 100; changed = shop; save(); }
     function pay(shop, paid, note = "") {
-      (shop.history = shop.history || []).unshift({
-        paid,
-        at: Date.now(),
-        note: note.trim()
-      });
-
+      (shop.history = shop.history || []).unshift({ paid, at: Date.now(), note: note.trim() });
       change(shop, shop.amount - paid);
     }
-
-    const sumPaid = list =>
-      Math.round(list.reduce((t, h) => t + h.paid, 0) * 100) / 100;
-
-    const allPayments = () =>
-      shops.flatMap(s =>
-        (s.history || []).map(h => ({
-          ...h,
-          shop: s.name,
-          color: s.color
-        }))
-      ).sort((a, b) => b.at - a.at);
-
+    const sumPaid = list => Math.round(list.reduce((t, h) => t + h.paid, 0) * 100) / 100;
+    const allPayments = () => shops.flatMap(s => (s.history || []).map(h => ({ ...h, shop: s.name, color: s.color }))).sort((a, b) => b.at - a.at);
     function showHistory(shop) {
-      if (shop) {
-        $("dlg").style.setProperty("--accent", shop.color);
-      } else {
-        $("dlg").style.removeProperty("--accent");
-      }
-
+      if (shop) $("dlg").style.setProperty("--accent", shop.color);
+      else $("dlg").style.removeProperty("--accent");
       const list = shop ? shop.history || [] : allPayments();
-
       const sum = el("div", "sum", "Total paid");
       sum.append(el("b", "", money(sumPaid(list))));
-
       const rows = list.map(h => {
-        const d = new Date(h.at);
-        const row = el("div", "pay");
-        const info = el("div");
-
+        const d = new Date(h.at), row = el("div", "pay"), info = el("div");
         if (h.shop) {
           const name = el("div", "name", h.shop);
           name.style.color = h.color;
           info.append(name);
         }
-
-        info.append(
-          el("div", "", d.toLocaleDateString("en-IN", {
-            weekday: "short",
-            day: "numeric",
-            month: "short",
-            year: "numeric"
-          })),
-
-          el("small", "", d.toLocaleTimeString("en-IN", {
-            timeStyle: "short"
-          }))
-        );
-
-        if (h.note) {
-          info.append(el("small", "note", h.note));
-        }
-
+        info.append(el("div", "", d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })),
+          el("small", "", d.toLocaleTimeString("en-IN", { timeStyle: "short" })));
+        if (h.note) info.append(el("small", "note", h.note));
         row.append(info, el("b", "", money(h.paid)));
-
         return row;
       });
-
-      ask(
-        shop ? shop.name + " history" : "All history",
-        [],
-        null,
-        rows.length
-          ? [sum, ...rows]
-          : [el("p", "empty", "No payments yet.")]
-      );
+      ask(shop ? shop.name + " history" : "All history", [], null, rows.length ? [sum, ...rows] : [el("p", "empty", "No payments yet.")]);
     }
-
     function custom(shop) {
       const valid = v => v !== "" && Number(v) >= 0;
-
-      ask(
-        "Custom amount for " + shop.name,
-
-        [
-          ["Add", v =>
-            Number(v) > 0
-              ? change(shop, shop.amount + Number(v))
-              : false
-          ],
-
-          ["Part paid", v =>
-            Number(v) > 0 && Number(v) <= shop.amount
-              ? pay(shop, Number(v))
-              : false
-          ],
-
-          ["Set total", v =>
-            valid(v)
-              ? change(shop, Number(v))
-              : false
-          ]
-        ],
-
-        {
-          type: "number",
-          value: "",
-          placeholder: "Set amount",
-          inputMode: "decimal",
-          noFocus: true
-        }
-      );
+      ask("Custom amount for " + shop.name, [
+        ["Add", v => Number(v) > 0 ? change(shop, shop.amount + Number(v)) : false],
+        ["Part paid", v => Number(v) > 0 && Number(v) <= shop.amount ? pay(shop, Number(v)) : false],
+        ["Set total", v => valid(v) ? change(shop, Number(v)) : false]
+      ], { type: "number", value: "", placeholder: "Set amount", inputMode: "decimal", noFocus: true });
     }
-
     // UPI: only opens the payment app. It never marks anything as paid.
     function upiLink(shop) {
-      const enc = v =>
-        encodeURIComponent(v).replace(/%40/g, "@");
-
+      const enc = v => encodeURIComponent(v).replace(/%40/g, "@"); // keep @ readable in the UPI ID
       return `upi://pay?pa=${enc(shop.upi)}&pn=${enc(shop.name)}&am=${enc(shop.amount.toFixed(2))}&cu=INR&tn=Udhar`;
     }
-
     function payNow(shop) {
       if (!(shop.amount > 0)) return;
-
-      if (!shop.upi) {
-        editUpi(shop);
-      } else if (!navigator.onLine) {
-        setTimeout(() =>
-          ask("No internet. Connect to the internet and try again.", [])
-        );
-      } else {
-        window.location.href = upiLink(shop);
-      }
+      if (!shop.upi) editUpi(shop);
+      // Delayed so that an open dialog can close before this pop-up appears
+      else if (!navigator.onLine) setTimeout(() => ask("No internet. Connect to the internet and try again.", []));
+      else window.location.href = upiLink(shop);
     }
-
-    const validUpi = id =>
-      /^[\w.-]+@[a-z][a-z0-9.-]*$/i.test(id);
-
+    const validUpi = id => /^[\w.-]+@[a-z][a-z0-9.-]*$/i.test(id);
     function editShop(shop) {
-      ask(
-        "Edit shop",
-
-        [["Save", v => {
-          const name = v.trim();
-          const id = $("dUpi").value.trim();
-
-          if (!name) return false;
-
-          if (id && !validUpi(id)) {
-            $("dText").textContent =
-              "Enter a valid UPI ID, like name@bank";
-
-            return false;
-          }
-
-          shop.name = name;
-
-          if (id) {
-            shop.upi = id;
-          } else {
-            delete shop.upi;
-          }
-
-          save();
-        }]],
-
-        {
-          type: "text",
-          value: shop.name
-        }
-      );
-
+      ask("Edit shop", [["Save", v => {
+        const name = v.trim(), id = $("dUpi").value.trim();
+        if (!name) return false;
+        if (id && !validUpi(id)) { $("dText").textContent = "Enter a valid UPI ID, like name@bank"; return false; }
+        shop.name = name;
+        if (id) shop.upi = id; else delete shop.upi;
+        save();
+      }]], { type: "text", value: shop.name });
       $("dUpi").value = shop.upi || "";
       $("dUpi").hidden = false;
     }
-
     function editUpi(shop) {
       const store = v => {
         const id = v.trim();
-
         if (id && !validUpi(id)) {
-          $("dText").textContent =
-            "Enter a valid UPI ID, like name@bank";
-
+          $("dText").textContent = "Enter a valid UPI ID, like name@bank";
           return false;
         }
-
-        if (id) {
-          shop.upi = id;
-        } else {
-          delete shop.upi;
-        }
-
+        if (id) shop.upi = id; else delete shop.upi;
         save();
       };
-
       const actions = [["Save", store]];
-
-      if (shop.amount > 0) {
-        actions.push([
-          "Save & pay",
-          v => {
-            if (!v.trim()) {
-              $("dText").textContent = "Enter a UPI ID to pay";
-              return false;
-            }
-
-            if (store(v) === false) return false;
-
-            payNow(shop);
-          }
-        ]);
-      }
-
-      ask(
-        "UPI ID for " + shop.name,
-        actions,
-        {
-          type: "text",
-          value: shop.upi || "",
-          placeholder: "name@bank",
-          maxLength: 100
-        }
-      );
+      if (shop.amount > 0) actions.push(["Save & pay", v => {
+        if (!v.trim()) { $("dText").textContent = "Enter a UPI ID to pay"; return false; }
+        if (store(v) === false) return false;
+        payNow(shop);
+      }]);
+      ask("UPI ID for " + shop.name, actions,
+        { type: "text", value: shop.upi || "", placeholder: "name@bank", maxLength: 100 });
     }
-
     function render() {
-      $("total").textContent = money(
-        shops.reduce((t, s) => t + s.amount, 0)
-      );
-
-      $("open").textContent =
-        shops.filter(s => s.amount > 0).length;
-
-      $("paidAll").textContent = money(
-        sumPaid(allPayments().filter(h => h.at > paidSince))
-      );
-
-      $("list").replaceChildren(
-        ...shops.map(shop => {
-          const card = el("div", "shop");
-          const top = el("div", "line");
-          const price = el("div", "line");
-          const keys = el("div", "quick");
-          const acts = el("div", "acts");
-
-          if (!shop.color) {
-            const used = shops.map(s => s.color);
-
-            shop.color =
-              COLORS.find(c => !used.includes(c)) ||
-              COLORS[shops.indexOf(shop) % COLORS.length];
-
-            try {
-              localStorage.setItem(KEY, JSON.stringify(shops));
-            } catch (e) { }
-          }
-
-          card.style.setProperty("--accent", shop.color);
-
-          top.append(
-            button(
-              shop.name,
-              "name",
-              () => editUpi(shop),
-              `UPI ID for ${shop.name}`
-            ),
-
-            icon(
-              "edit",
-              "Edit name and UPI ID",
-              () => editShop(shop)
-            ),
-
-            icon(
-              "trash",
-              "Delete shop",
-              () => ask(
-                `Delete ${shop.name}? Its udhar of ${money(shop.amount)} and history will be removed.`,
-                [[
-                  "Delete",
-                  () => {
-                    shops = shops.filter(s => s !== shop);
-                    save();
-                  }
-                ]]
-              ),
-              "del"
-            )
-          );
-
-          price.append(
-            el(
-              "span",
-              shop === changed ? "amt pop" : "amt",
-              money(shop.amount)
-            ),
-
-            icon(
-              "history",
-              "Payment history",
-              () => showHistory(shop)
-            )
-          );
-
-          const less = el("div", "group");
-          const more = el("div", "group");
-
-          quick.forEach(n =>
-            more.append(
-              button(
-                "+" + n,
-                "plus",
-                () => change(shop, shop.amount + n),
-                `Add ₹${n}`
-              )
-            )
-          );
-
-          [1, 5].forEach(n => {
-            const b = button(
-              "-" + n,
-              "minus",
-              () => change(shop, Math.max(0, shop.amount - n)),
-              `Subtract ₹${n}`
-            );
-
-            b.disabled = !shop.amount;
-
-            less.append(b);
-          });
-
-          keys.append(less, more);
-
-          const reset = button(
-            "Reset",
-            "",
-            () => ask(
-              `Reset ${shop.name} to ₹0? This is not saved as a payment.`,
-              [["Reset", () => change(shop, 0)]]
-            )
-          );
-
-          const paid = button(
-            "✓ Paid",
-            "primary",
-            () => ask(
-              `Mark ${money(shop.amount)} at ${shop.name} as paid?`,
-              [["Yes, paid", note => pay(shop, shop.amount, note)]],
-              {
-                type: "text",
-                value: "",
-                placeholder: "Add a note (optional)",
-                noFocus: true
-              }
-            )
-          );
-
-          const payUpi = button(
-            "UPI",
-            "upi",
-            () => payNow(shop),
-            `Pay ${money(shop.amount)} by UPI`
-          );
-
-          reset.disabled = paid.disabled = !shop.amount;
-          payUpi.disabled = !(shop.amount > 0);
-
-          acts.append(
-            button("Custom", "", () => custom(shop)),
-            reset,
-            paid,
-            payUpi
-          );
-
-          card.append(top, price, keys, acts);
-
-          return card;
-        })
-      );
-
-      changed = null;
-
-      if (!shops.length) {
-        $("list").append(
-          el("p", "empty", "No shops yet. Add your first one above.")
+      $("total").textContent = money(shops.reduce((t, s) => t + s.amount, 0));
+      $("open").textContent = shops.filter(s => s.amount > 0).length;
+      $("paidAll").textContent = money(sumPaid(allPayments().filter(h => h.at > paidSince)));
+      $("list").replaceChildren(...shops.map(shop => {
+        const card = el("div", "shop"), top = el("div", "line"), price = el("div", "line"),
+          keys = el("div", "quick"), acts = el("div", "acts");
+        if (!shop.color) {
+          const used = shops.map(s => s.color);
+          shop.color = COLORS.find(c => !used.includes(c)) || COLORS[shops.indexOf(shop) % COLORS.length];
+          try { localStorage.setItem(KEY, JSON.stringify(shops)); } catch (e) { }
+        }
+        card.style.setProperty("--accent", shop.color);
+        top.append(
+          button(shop.name, "name", () => editUpi(shop), `UPI ID for ${shop.name}`),
+          icon("edit", "Edit name and UPI ID", () => editShop(shop)),
+          icon("trash", "Delete shop", () => ask(`Delete ${shop.name}? Its udhar of ${money(shop.amount)} and history will be removed.`,
+            [["Delete", () => { shops = shops.filter(s => s !== shop); save(); }]]), "del")
         );
-      }
+        price.append(el("span", shop === changed ? "amt pop" : "amt", money(shop.amount)), icon("history", "Payment history", () => showHistory(shop)));
+        const less = el("div", "group"), more = el("div", "group");
+        quick.forEach(n => more.append(button("+" + n, "plus", () => change(shop, shop.amount + n), `Add ₹${n}`)));
+        [1, 5].forEach(n => {
+          const b = button("-" + n, "minus", () => change(shop, Math.max(0, shop.amount - n)), `Subtract ₹${n}`);
+          b.disabled = !shop.amount;
+          less.append(b);
+        });
+        keys.append(less, more);
+        const reset = button("Reset", "", () => ask(`Reset ${shop.name} to ₹0? This is not saved as a payment.`,
+          [["Reset", () => change(shop, 0)]]));
+        const paid = button("✓ Paid", "primary", () => ask(`Mark ${money(shop.amount)} at ${shop.name} as paid?`,
+          [["Yes, paid", note => pay(shop, shop.amount, note)]],
+          { type: "text", value: "", placeholder: "Add a note (optional)", noFocus: true }));
+        const payUpi = button("UPI", "upi", () => payNow(shop), `Pay ${money(shop.amount)} by UPI`);
+        reset.disabled = paid.disabled = !shop.amount;
+        payUpi.disabled = !(shop.amount > 0);
+        acts.append(button("Custom", "", () => custom(shop)), reset, paid, payUpi);
+        card.append(top, price, keys, acts);
+        return card;
+      }));
+      changed = null;
+      if (!shops.length) $("list").append(el("p", "empty", "No shops yet. Add your first one above."));
     }
-
     function addShop() {
       const name = $("newShop").value.trim();
-
-      if (!name) {
-        $("msg").textContent = "Enter a shop name first.";
-        return;
-      }
-
+      if (!name) { $("msg").textContent = "Enter a shop name first."; return; }
       $("msg").textContent = "";
-
-      shops.push({
-        name,
-        amount: 0
-      });
-
+      shops.push({ name, amount: 0 });
       $("newShop").value = "";
-
       save();
     }
-
     $("add").onclick = addShop;
-
-    // History icon beside Paid so far
-    $("allHist").append(
-      icon(
-        "history",
-        "All payment history",
-        () => showHistory()
-      )
-    );
-
-    // Dustbin icon at the top-right of the main card
-    $("clearPaid").append(
-      icon(
-        "trash",
-        "Reset paid so far",
-        () => {
-          $("dlg").style.removeProperty("--accent");
-
-          ask(
-            "Reset “Paid so far” to ₹0? Your payment history will be kept.",
-
-            [["Reset", () => {
-              paidSince = Date.now();
-
-              try {
-                localStorage.setItem("udhar-paid-since", paidSince);
-              } catch (e) { }
-
-              render();
-            }]]
-          );
-        }
-      )
-    );
-
-    $("newShop").onkeydown = e => {
-      if (e.key === "Enter") addShop();
-    };
-
+    $("allHist").append(icon("history", "All payment history", () => showHistory()));
+    $("clearPaid").append(icon("trash", "Reset paid so far", () => {
+      $("dlg").style.removeProperty("--accent");
+      ask("Reset “Paid so far” to ₹0? Your payment history will be kept.", [["Reset", () => {
+        paidSince = Date.now();
+        try { localStorage.setItem("udhar-paid-since", paidSince); } catch (e) { }
+        render();
+      }]]);
+    }));
+    $("newShop").onkeydown = e => { if (e.key === "Enter") addShop(); };
     render();
 
     // Offline support (needs https or localhost, with sw.js next to this page)
-    if ("serviceWorker" in navigator && location.protocol !== "file:") {
-      navigator.serviceWorker
-        .register("./sw.js?page=" + encodeURIComponent(location.pathname))
-        .catch(() => { });
-    }
+    if ("serviceWorker" in navigator && location.protocol !== "file:")
+      navigator.serviceWorker.register("./sw.js?page=" + encodeURIComponent(location.pathname)).catch(() => { });
   </script>
 </body>
 
